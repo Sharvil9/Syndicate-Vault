@@ -137,3 +137,5 @@ export abstract class BaseService {
     return new Date().toISOString()
   }
 }
+
+export { BaseService }
