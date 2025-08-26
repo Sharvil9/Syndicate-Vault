@@ -1,22 +1,22 @@
 import { createClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
+import { withAuth } from "@/lib/api/auth-middleware"
+import { ApiResponseHandler } from "@/lib/api/response-handler"
+import { bulkDeleteFilesSchema } from "@/lib/schemas/api"
+import { InputSanitizer } from "@/lib/utils/sanitization"
 
-export async function POST(request: NextRequest) {
+export const POST = withAuth(async (request: NextRequest, user: any) => {
   try {
     const supabase = createClient()
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const body = await request.json()
+    
+    // Validate and sanitize input
+    const validation = bulkDeleteFilesSchema.safeParse(body)
+    if (!validation.success) {
+      return ApiResponseHandler.validationError(validation.error)
     }
-
-    const { file_ids } = await request.json()
-
-    if (!Array.isArray(file_ids) || file_ids.length === 0) {
-      return NextResponse.json({ error: "Invalid file IDs" }, { status: 400 })
-    }
+    
+    const { file_ids } = validation.data
 
     // Get file details for cleanup
     const { data: files } = await supabase
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
       .eq("uploaded_by", user.id)
 
     if (!files || files.length === 0) {
-      return NextResponse.json({ error: "No files found or access denied" }, { status: 404 })
+      return ApiResponseHandler.notFound("No files found or access denied")
     }
 
     // Delete from storage
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
 
     if (deleteError) {
       console.error("Database delete error:", deleteError)
-      return NextResponse.json({ error: deleteError.message }, { status: 500 })
+      return ApiResponseHandler.error(deleteError.message)
     }
 
     // Log activity
@@ -53,9 +53,9 @@ export async function POST(request: NextRequest) {
       details: { deleted_count: files.length },
     })
 
-    return NextResponse.json({ success: true, deleted_count: files.length })
+    return ApiResponseHandler.success({ deleted_count: files.length }, "Files deleted successfully")
   } catch (error) {
     console.error("Bulk delete error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    return ApiResponseHandler.error("Internal server error")
   }
-}
+})

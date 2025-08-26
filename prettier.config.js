@@ -3,7 +3,7 @@ module.exports = {
   singleQuote: false,
   tabWidth: 2,
   trailingComma: "all",
-  printWidth: 120,
+  printWidth: 100,
   bracketSpacing: true,
   arrowParens: "avoid",
   endOfLine: "lf",
